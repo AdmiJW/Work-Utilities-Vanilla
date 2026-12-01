@@ -324,6 +324,72 @@ test('table search, inline rendering and formatting undo work together', async (
   await expect(page.getByRole('textbox', { name: 'Replace', exact: true })).toHaveCount(0);
 });
 
+test('Find marks exact occurrences in ordinary text, rendered table cells and sanitized HTML', async ({
+  page,
+}) => {
+  await markdown(
+    page,
+    'needle before\n\n| A | B |\n| --- | --- |\n| needle and **needle** | <em>needle</em> |\n\n<div title="needle">prefix &amp; needle <strong>needle</strong></div>\n\n[label](https://example.com/needle)',
+  );
+  const next = page.getByRole('button', { name: 'Next match', exact: true });
+  const find = page.getByRole('textbox', { name: 'Find', exact: true });
+  const highlights = (name) =>
+    page.evaluate(
+      (name) =>
+        [...(CSS.highlights.get(name) ?? [])].map((range) => [
+          range.toString(),
+          range.startContainer.parentElement.tagName,
+        ]),
+      name,
+    );
+  for (const [mode, projected] of [
+    ['Live Preview', true],
+    ['Reading', true],
+    ['Source', false],
+  ]) {
+    if (mode === 'Reading')
+      await page.getByRole('button', { name: 'Go to top', exact: true }).click();
+    await page.getByRole('button', { name: mode, exact: true }).click();
+    await page.getByRole('button', { name: 'Go to top', exact: true }).click();
+    await runMarkdownAction(page, 'Find');
+    await find.fill('needle');
+    await expect(page.locator('.md-find-count')).toHaveText('8 matches');
+    if (projected) {
+      await expect.poll(async () => (await highlights('md-find-hit')).length).toBe(5);
+      await next.click();
+      await expect(page.locator('.cm-searchMatch-selected')).toHaveText('needle');
+      await next.click();
+      await expect.poll(() => highlights('md-find-current')).toEqual([['needle', 'TD']]);
+      await next.click();
+      await expect.poll(() => highlights('md-find-current')).toEqual([['needle', 'STRONG']]);
+      await next.click();
+      await expect.poll(() => highlights('md-find-current')).toEqual([['needle', 'EM']]);
+      await next.click();
+      await expect(page.locator('.md-html-unit.md-find-location')).toBeVisible();
+      await expect.poll(() => highlights('md-find-current')).toEqual([]);
+      await next.click();
+      await expect.poll(() => highlights('md-find-current')).toEqual([['needle', 'DIV']]);
+      await next.click();
+      await expect.poll(() => highlights('md-find-current')).toEqual([['needle', 'STRONG']]);
+      if (mode === 'Reading') {
+        await next.click();
+        await expect(page.locator('.cm-line.md-find-location')).toHaveText('label');
+      }
+    } else await expect(page.locator('.cm-searchMatch')).toHaveCount(8);
+    if (mode === 'Live Preview') {
+      const normal = page.locator('.cm-searchMatch').first();
+      const color = await normal.evaluate((node) => getComputedStyle(node).backgroundColor);
+      await page.getByRole('button', { name: 'Switch to dark theme' }).click();
+      await expect
+        .poll(() => normal.evaluate((node) => getComputedStyle(node).backgroundColor))
+        .not.toBe(color);
+    }
+    await page.getByRole('button', { name: 'Close Find', exact: true }).click();
+    await expect.poll(() => highlights('md-find-hit')).toEqual([]);
+    await expect(page.locator('.md-find-location, .cm-searchMatch')).toHaveCount(0);
+  }
+});
+
 test('delayed image insertion follows edits and cancels after closing its session', async ({
   page,
 }, info) => {

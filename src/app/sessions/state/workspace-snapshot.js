@@ -10,7 +10,7 @@ export async function snapshotWorkspace(state) {
     appearance = structuredClone(state.appearance);
   const documents = await Promise.all(
     summaries.map(async ({ id }) => {
-      const value = state.document(id) ?? (await state.repository.read(id));
+      const value = state.document(id) ?? (await state.readDocument(id));
       if (!value)
         throw new Error(
           'A retained session could not be read. Recover it before saving the workspace.',

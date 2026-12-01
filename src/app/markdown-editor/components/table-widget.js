@@ -205,6 +205,7 @@ class TableController {
           this.rendered.set(td, { value, references: this.owner.referenceVersion, mapping });
         }
       }
+    this.owner.refreshFind();
   }
 
   stop() {

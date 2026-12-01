@@ -66,6 +66,7 @@ export class WorkspacePersistence {
     return task;
   }
   flush() {
+    this.state.captureScroll();
     if (this.mode !== 'file') return this.state.autosave.flush();
     if (this.transitioning) return Promise.resolve(false);
     if (this.needsReconnect || !this.handle) return Promise.resolve(false);

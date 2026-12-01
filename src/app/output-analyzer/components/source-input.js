@@ -8,7 +8,7 @@ import {
   createTextareaEditor,
 } from '../../file-transfer/public-api.js';
 
-export function createSourceInput(state, id, failed, imported) {
+export function createSourceInput(state, id, scroll, failed, imported) {
   const doc = () => state.document(id);
   let alive = true;
   let selection = { start: 0, end: 0 };
@@ -20,6 +20,7 @@ export function createSourceInput(state, id, failed, imported) {
     placeholder: 'Paste DER/DPR execution output or open a TXT file…',
     value: doc().source,
   });
+  const scrollPosition = scroll.register('source', source);
   const rememberSelection = () => {
     selection = { start: source.selectionStart, end: source.selectionEnd };
   };
@@ -75,8 +76,12 @@ export function createSourceInput(state, id, failed, imported) {
     element: section,
     update() {
       const wasHidden = source.hidden;
+      if (!wasHidden && doc().options.inputCollapsed) scrollPosition.capture();
       source.hidden = !!doc().options.inputCollapsed;
-      if (wasHidden && !source.hidden) void animateEnter(source, { kind: 'view' });
+      if (wasHidden && !source.hidden) {
+        scrollPosition.restore();
+        void animateEnter(source, { kind: 'view' });
+      }
       toggle.setAttribute('aria-expanded', String(!source.hidden));
       size.textContent = `${doc().source.length.toLocaleString()} characters`;
       editor.sync(doc().source);

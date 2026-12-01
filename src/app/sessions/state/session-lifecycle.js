@@ -1,3 +1,5 @@
+import { removeBrowserScroll } from '../adapters/browser-scroll.js';
+
 export class SessionLifecycle {
   constructor(state) {
     this.state = state;
@@ -10,6 +12,7 @@ export class SessionLifecycle {
       (item) => ids.includes(item.id) && (permanently || item.isOpen),
     );
     if (!targets.length && !tree) return true;
+    state.captureScroll();
     state.cancelNavigation();
     state.busy = true;
     state.error = '';
@@ -34,6 +37,7 @@ export class SessionLifecycle {
     const toSave = state.repository.mode === 'file' ? [] : [...saveIds];
     if (!permanently) toSave.push(...savedTargets.map(({ id }) => id));
     const apply = () => {
+      if (permanently && state.repository.mode === 'browser') removeBrowserScroll(removed);
       state.library.tree = library;
       state.library.destinationId =
         state.library.folder(

@@ -16,7 +16,7 @@ const highlight = HighlightStyle.define([
 ]);
 const indentation = (width) => [indentUnit.of(' '.repeat(width)), EditorState.tabSize.of(width)];
 
-export function createJsonFormatter(state, id) {
+export function createJsonFormatter(state, id, scroll) {
   const host = element('div', { className: 'numbered-editor' });
   const error = element('div', { className: 'notice error', role: 'alert', hidden: true });
   let width = state.document(id).options.indentWidth ?? 2;
@@ -36,6 +36,7 @@ export function createJsonFormatter(state, id) {
       state.updateSource(id, source);
     },
   });
+  scroll.register('editor', editor.scrollDOM);
   const select = element(
     'select',
     { 'aria-label': 'Indentation', className: 'control-field' },

@@ -37,6 +37,10 @@ import {
   BookOpen,
   SlidersHorizontal,
   Ellipsis,
+  ArrowUpToLine,
+  ArrowDownToLine,
+  ChevronsDownUp,
+  ChevronsUpDown,
 } from 'lucide';
 
 const icons = {
@@ -77,6 +81,10 @@ const icons = {
   reading: BookOpen,
   view: SlidersHorizontal,
   more: Ellipsis,
+  goToTop: ArrowUpToLine,
+  goToBottom: ArrowDownToLine,
+  collapseAll: ChevronsDownUp,
+  expandAll: ChevronsUpDown,
 };
 
 export function icon(name, size = 16) {

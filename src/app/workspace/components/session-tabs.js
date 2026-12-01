@@ -5,8 +5,9 @@ import { icon } from '../../shared/icons.js';
 import { attachTabDrag } from './tab-drag.js';
 import { tools } from '../../shared/tool-details.js';
 import { actionMenu } from '../../shared/ui.js';
+import { confirmAction } from '../../shared/dialog.js';
 
-export function createSessionTabs(state) {
+export function createSessionTabs(state, fallback) {
   const host = element('div', {
     className: 'session-tabs',
     role: 'tablist',
@@ -27,6 +28,23 @@ export function createSessionTabs(state) {
       },
     });
   };
+  const remove = async (session) => {
+    const { id, name } = session;
+    const generation = state.generation;
+    const temporary = state.temporary.has(id);
+    if (
+      !temporary &&
+      !(await confirmAction(
+        'Delete saved session?',
+        `Permanently delete “${name}” from the workspace and Session Library?`,
+        'Delete session',
+      ))
+    )
+      return;
+    if (generation !== state.generation) return;
+    const removed = await (temporary ? state.close(id) : state.deleteMany([id]));
+    if (removed) (nodes.get(state.activeId)?.tab ?? fallback).focus({ preventScroll: true });
+  };
   const actions = (session, tab) => [
     { label: 'Close', action: () => state.close(session.id) },
     {
@@ -35,6 +53,7 @@ export function createSessionTabs(state) {
       action: () => state.closeMany(state.order.slice(state.order.indexOf(session.id) + 1)),
     },
     { label: 'Close All', action: () => state.closeMany([...state.order]) },
+    { label: 'Delete', action: () => remove(session) },
     { label: 'Rename', action: () => rename(session, tab) },
   ];
   const more = actionMenu(

@@ -27,18 +27,16 @@ test('failed permanent deletion retains pending SQL and screenshots through a la
       return Reflect.apply(remove, this, args);
     };
   });
-  await page.getByRole('button', { name: 'Open session library', exact: true }).click();
-  const library = page.getByRole('dialog', { name: 'Session library', exact: true });
-  await library.getByRole('button', { name: 'Delete Recovery session', exact: true }).click();
+  await page.getByRole('tab', { name: 'Recovery session', exact: true }).click({ button: 'right' });
+  await page.getByRole('menuitem', { name: 'Delete', exact: true }).click();
   await page
-    .getByRole('dialog', { name: 'Delete saved sessions?', exact: true })
-    .getByRole('button', { name: 'Delete sessions', exact: true })
+    .getByRole('dialog', { name: 'Delete saved session?', exact: true })
+    .getByRole('button', { name: 'Delete session', exact: true })
     .click();
   await expect(page.locator('.main-workspace > .notice.error:not(.storage-notice)')).toContainText(
     'Deletion denied',
   );
   await expect(page.locator('.workspace')).toHaveAttribute('aria-busy', 'false');
-  await library.getByRole('button', { name: 'Close session library', exact: true }).click();
   await page.getByRole('button', { name: 'Dismiss', exact: true }).click();
   await page.getByRole('button', { name: 'Close Recovery session', exact: true }).click();
   await page.getByRole('button', { name: 'Reopen Recovery session', exact: true }).click();

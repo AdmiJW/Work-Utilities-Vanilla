@@ -11,7 +11,7 @@ import {
   setDiffDecorations,
 } from '../adapters/diff-decorations.js';
 
-export function createDiffChecker(state, id) {
+export function createDiffChecker(state, id, scroll) {
   const document = state.document(id);
   const task = new BackgroundTask('diff', compareText);
   const status = element('span', { className: 'diff-status', role: 'status' });
@@ -39,6 +39,8 @@ export function createDiffChecker(state, id) {
       const other = views[1 - index].scrollDOM;
       if (other.scrollTop !== scrollDOM.scrollTop) other.scrollTop = scrollDOM.scrollTop;
     });
+  scroll.register('left', views[0].scrollDOM);
+  scroll.register('right', views[1].scrollDOM);
 
   function edited(index) {
     request++;

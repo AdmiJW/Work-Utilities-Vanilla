@@ -42,12 +42,62 @@
   padding: 5px;
 }
 .markdown-host {
+  --md-find-hit: #ffe59a;
+  --md-find-current: #ffab60;
+  --md-find-text: #22190f;
   position: relative;
   flex: 1;
   min-width: 0;
   min-height: 0;
   overflow: hidden;
   background: var(--panel);
+}
+:root.dark .markdown-host {
+  --md-find-hit: #d8bf70;
+  --md-find-current: #ffb06b;
+}
+.markdown-host .cm-searchMatch {
+  background-color: var(--md-find-hit) !important;
+}
+.markdown-host .cm-searchMatch-selected {
+  background-color: var(--md-find-current) !important;
+}
+.markdown-host .cm-searchMatch,
+.markdown-host .cm-searchMatch * {
+  color: var(--md-find-text) !important;
+}
+.markdown-host ::highlight(md-find-hit) {
+  background-color: var(--md-find-hit);
+  color: var(--md-find-text);
+}
+.markdown-host ::highlight(md-find-current) {
+  background-color: var(--md-find-current);
+  color: var(--md-find-text);
+}
+.markdown-host .md-find-location {
+  outline: 2px solid var(--md-find-current);
+  outline-offset: -2px;
+}
+.md-document-navigation {
+  position: absolute;
+  right: 18px;
+  bottom: 10px;
+  z-index: 20;
+  display: flex;
+  gap: 4px;
+}
+.md-document-navigation button,
+.md-outline-actions button,
+.md-outline-list .md-outline-disclosure {
+  display: grid;
+  place-items: center;
+  padding: 0;
+}
+.md-document-navigation button {
+  width: 32px;
+  height: 32px;
+  background: var(--panel-raised);
+  box-shadow: 0 1px 6px #0002;
 }
 .markdown-host > .md-find-overlay {
   position: absolute !important;
@@ -364,14 +414,48 @@ div.md-html-unit {
   padding: 5px 8px;
   border-bottom: 1px solid var(--border);
 }
+.md-outline-actions {
+  display: flex;
+  gap: 3px;
+}
+.md-outline-actions button {
+  width: 26px;
+  height: 26px;
+}
 .md-outline-list {
   min-height: 0;
   overflow: auto;
   padding: 4px;
 }
-.md-outline-list button {
+.md-outline-list ul {
+  list-style: none;
+  margin: 0;
+  padding-inline-start: 0;
+}
+.md-outline-list li > ul {
+  padding-inline-start: 12px;
+}
+.md-outline-row {
+  display: flex;
+  align-items: center;
+}
+.md-outline-list .md-outline-disclosure,
+.md-outline-indent {
+  width: 22px;
+  height: 24px;
+  flex: none;
+}
+.md-outline-list .md-outline-disclosure {
+  border-color: transparent;
+  background: transparent;
+}
+.md-outline-disclosure[aria-expanded='false'] .icon {
+  transform: rotate(-90deg);
+}
+.md-outline-list .md-outline-jump {
   display: block;
   width: 100%;
+  min-width: 0;
   text-align: left;
   border: 0;
   background: transparent;
@@ -379,7 +463,7 @@ div.md-html-unit {
   text-overflow: ellipsis;
   white-space: nowrap;
   font: inherit;
-  padding: 6px 8px;
+  padding: 6px 5px;
 }
 .md-outline-list button[aria-current] {
   background: var(--accent-soft);

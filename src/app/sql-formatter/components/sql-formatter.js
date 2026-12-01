@@ -17,7 +17,7 @@ import { prettifySql } from '../functions/prettify-sql.js';
 import { formatSqlAsOneLine } from '../functions/format-sql-as-one-line.js';
 import { derConcatTemplate } from '../functions/der-concat-template.js';
 
-export function createSqlFormatter(state, id) {
+export function createSqlFormatter(state, id, scroll) {
   const filename = createExportFilename(state, id, '.sql');
   const notice = element('div', { role: 'alert', className: 'notice error', hidden: true });
   const host = element('div', { className: 'sql-editor' });
@@ -29,6 +29,7 @@ export function createSqlFormatter(state, id) {
     (source) => state.updateSource(id, source),
     (options) => state.updateOptions(id, options),
   );
+  scroll.register('editor', editor.editor.scrollDOM, editor.editor);
   let wrapped = !!document.options.wordWrap;
   let dark = state.appearance.theme === 'dark';
   let alive = true;

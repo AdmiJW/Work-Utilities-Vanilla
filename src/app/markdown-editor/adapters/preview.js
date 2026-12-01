@@ -73,6 +73,7 @@ class TextWidget extends WidgetType {
   toDOM() {
     const span = element('span');
     span.append(this.inline ? renderInline(this.text) : this.text);
+    if (this.inline) span.dataset.mdSourceLength = this.text.length;
     return span;
   }
 }

@@ -16,7 +16,12 @@ export class ImageWidget extends WidgetType {
     );
   }
   toDOM() {
-    return this.owner.imageDOM(this.parts, this.reading ? null : { from: this.from, to: this.to });
+    const dom = this.owner.imageDOM(
+      this.parts,
+      this.reading ? null : { from: this.from, to: this.to },
+    );
+    dom.dataset.mdSourceLength = this.to - this.from;
+    return dom;
   }
   ignoreEvent() {
     return true;

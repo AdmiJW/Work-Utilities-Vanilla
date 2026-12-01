@@ -36,7 +36,7 @@ function textDialog(title, label, value) {
   });
 }
 
-export function createMarkdownTool(state, id) {
+export function createMarkdownTool(state, id, scroll) {
   let alive = true,
     mode = state.document(id).options.mode ?? 'live';
   const filename = createExportFilename(state, id, '.md');
@@ -75,7 +75,7 @@ export function createMarkdownTool(state, id) {
     state.document(id).source,
     { ...state.document(id).options, dark: state.appearance.theme === 'dark' },
     {
-      changed: (source) => state.updateSource(id, source),
+      changed: (source, options) => state.updateSource(id, source, options),
       notify,
       validateInsertion: (source) => sizeCheck(editor.serialized(source)),
       viewChanged: (options) => state.updateOptions(id, options),
@@ -93,6 +93,21 @@ export function createMarkdownTool(state, id) {
       },
       imageAction: (action, parts, range) => void imageAction(action, parts, range),
     },
+  );
+  scroll.register('editor', editor.editor.scrollDOM, editor.editor);
+  host.append(
+    element(
+      'div',
+      { className: 'md-document-navigation', role: 'group', 'aria-label': 'Document navigation' },
+      button(icon('goToTop'), () => editor.jumpToEdge(false), {
+        'aria-label': 'Go to top',
+        title: 'Go to top',
+      }),
+      button(icon('goToBottom'), () => editor.jumpToEdge(true), {
+        'aria-label': 'Go to bottom',
+        title: 'Go to bottom',
+      }),
+    ),
   );
 
   async function addLink() {
@@ -354,7 +369,10 @@ export function createMarkdownTool(state, id) {
   return {
     element: view,
     update,
-    activate: () => editor.editor.requestMeasure(),
+    activate() {
+      editor.editor.requestMeasure();
+      editor.refreshSearch();
+    },
     dispose() {
       clearTimeout(statusTimer);
       alive = false;

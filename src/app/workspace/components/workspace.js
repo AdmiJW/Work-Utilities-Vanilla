@@ -11,6 +11,7 @@ import { createJsonFormatter } from '../../json-formatter/public-api.js';
 import { applyAppearance } from '../../appearance/public-api.js';
 import { downloadApplication, openCompatibility } from '../../portable-app/public-api.js';
 import { createSessionTabs } from './session-tabs.js';
+import { createSessionScroll } from './session-scroll.js';
 import { renderWorkspaceHome } from './workspace-home.js';
 import { createSessionFolderControl, openSessionLibrary } from './session-library.js';
 import { openDebugDialog } from './debug-dialog.js';
@@ -97,7 +98,7 @@ export function mountWorkspace(root, state, lock) {
   );
   const notice = element('div', { className: 'notice error', role: 'alert', hidden: true });
   const memoryNotice = element('div', { className: 'notice', role: 'status', hidden: true });
-  const tabs = createSessionTabs(state);
+  const tabs = createSessionTabs(state, workspaceActions);
   const panel = element('section', { id: 'tool-panel', className: 'tool-panel' });
   const home = element('div', { className: 'workspace-home' });
   const footerInfo = element('span', { className: 'mono' });
@@ -235,6 +236,7 @@ export function mountWorkspace(root, state, lock) {
     if (generation !== state.generation) {
       counts.clear();
       for (const view of views.values()) {
+        view.scroll.dispose();
         view.dispose();
         cancelMotion(view.element);
         view.element.remove();
@@ -245,6 +247,7 @@ export function mountWorkspace(root, state, lock) {
     for (const [id, view] of views)
       if (!state.openSessions.some((session) => session.id === id)) {
         cancelMotion(view.element);
+        view.scroll.dispose();
         view.dispose();
         view.element.remove();
         views.delete(id);
@@ -253,12 +256,14 @@ export function mountWorkspace(root, state, lock) {
     panel.setAttribute('aria-busy', String(state.openingId !== null));
     for (const [id, view] of views) {
       if (id !== state.activeId) {
+        if (view.element.isConnected) view.scroll.detach();
         cancelMotion(view.element);
         view.element.remove();
       } else {
         if (!view.element.isConnected) {
           panel.append(view.element);
           view.activate();
+          view.scroll.attach();
           void animateEnter(view.element, { kind: 'view' });
         }
         view.update();
@@ -273,10 +278,15 @@ export function mountWorkspace(root, state, lock) {
         'diff-checker': createDiffChecker,
         'json-formatter': createJsonFormatter,
       }[active.toolId];
-      const view = factory(state, active.id);
+      const scroll = createSessionScroll(state.document(active.id).options, (scrollPositions) =>
+        state.updateScroll(active.id, scrollPositions),
+      );
+      const view = { ...factory(state, active.id, scroll), scroll };
       views.set(active.id, view);
       panel.append(view.element);
       view.update();
+      view.activate();
+      scroll.attach();
       void animateEnter(view.element, { kind: 'view' });
     }
     if (active) {
@@ -315,6 +325,8 @@ export function mountWorkspace(root, state, lock) {
       }
     }
   }
+  const captureScroll = () => views.get(state.activeId)?.scroll.capture();
+  state.addEventListener('capturescroll', captureScroll);
   const unsubscribe = subscribeTo(state, update);
   const stopBackground = subscribeTo(backgroundStatus, update);
   update();
@@ -326,11 +338,13 @@ export function mountWorkspace(root, state, lock) {
       workspace.removeEventListener('transitionend', transition);
       workspace.removeEventListener('layoutsettled', measure);
       compact.removeEventListener('change', onCompactChange);
+      state.removeEventListener('capturescroll', captureScroll);
       if (drawer?.open) void closeDialog(drawer);
       unsubscribe();
       stopBackground();
       for (const view of views.values()) {
         cancelMotion(view.element);
+        view.scroll.dispose();
         view.dispose();
       }
     },

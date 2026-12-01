@@ -427,7 +427,7 @@ test('view toggles persist per document, outline excludes HTML/code headings and
   await expect(page.locator('.markdown-host > .cm-editor .cm-lineNumbers')).toBeVisible();
   await expect(page.locator('.md-outline')).toBeHidden();
   await runMarkdownAction(page, 'Table of contents');
-  await expect(page.locator('.md-outline-list button')).toHaveText(['First', 'Second']);
+  await expect(page.locator('.md-outline-jump')).toHaveText(['First', 'Second']);
   await runMarkdownAction(page, 'Find');
   const outline = await page.locator('.md-outline').boundingBox(),
     find = await page.locator('.md-find-widget').boundingBox();
@@ -513,6 +513,79 @@ test('outline clicks mark the exact nested heading across modes and hand off to 
       node.cmTile.root.view.scrollDOM.scrollTop = 0;
     });
     await expect(heading('First')).toHaveAttribute('aria-current', 'location');
+  }
+});
+
+test('Contents folds nested branches, remembers duplicate headings independently and maps edits', async ({
+  page,
+}) => {
+  const source = '# First\n\n### Same\n\n#### Child one\n\n# Second\n\n### Same\n\n#### Child two';
+  await markdown(page, source);
+  await runMarkdownAction(page, 'Table of contents');
+  const contents = page.locator('.md-outline');
+  const control = (name) => contents.getByRole('button', { name, exact: true });
+  const headings = contents.locator('.md-outline-jump:visible');
+  await control('Child one').click();
+  await control('Collapse Same').first().click();
+  await expect(control('Same').first()).toHaveAttribute('aria-current', 'location');
+  await expect(control('Child one')).toBeHidden();
+  await expect(control('Child two')).toBeVisible();
+  await control('Collapse First').click();
+  await control('Expand First').click();
+  await expect(control('Child one')).toBeHidden();
+  await control('Collapse all').click();
+  await expect(headings).toHaveText(['First', 'Second']);
+  await control('Expand First').click();
+  await expect(headings).toHaveText(['First', 'Same', 'Second']);
+  await control('Expand all').click();
+  await expect(headings).toHaveText(['First', 'Same', 'Child one', 'Second', 'Same', 'Child two']);
+  await control('Collapse Same').first().click();
+  await control('Close table of contents').click();
+  await input(page).evaluate((node) => {
+    node.cmTile.root.view.dispatch({ changes: { from: 0, insert: 'Introduction\n\n' } });
+  });
+  await runMarkdownAction(page, 'Table of contents');
+  await expect(control('Child one')).toBeHidden();
+  await expect(control('Child two')).toBeVisible();
+  await page.keyboard.press('ControlOrMeta+s');
+  await expect(page.locator('.save-status')).toHaveText('All changes saved');
+  await page.reload();
+  await expect(control('Expand Same')).toBeVisible();
+  await expect(control('Child one')).toBeHidden();
+  await expect(control('Child two')).toBeVisible();
+  await input(page).evaluate((node, source) => {
+    const view = node.cmTile.root.view;
+    view.dispatch({ changes: { from: 0, to: view.state.doc.length, insert: source } });
+  }, source);
+  await expect(control('Child one')).toBeVisible();
+});
+
+test('document jump buttons reveal the content edges in every mode on a short screen', async ({
+  page,
+}) => {
+  const source =
+    'Beginning\n\n| A |\n| --- |\n| Editable |\n\n' +
+    'A line between the edges.\n\n'.repeat(80) +
+    'Final line';
+  await markdown(page, source);
+  await page.setViewportSize({ width: 1280, height: 440 });
+  const navigation = page.getByRole('group', { name: 'Document navigation' });
+  const jump = (name) => navigation.getByRole('button', { name, exact: true });
+  const caret = () =>
+    input(page).evaluate((node) => node.cmTile.root.view.state.selection.main.head);
+  await page.getByRole('cell', { name: 'Row 2, column 1', exact: true }).click();
+  for (const mode of ['Live Preview', 'Source', 'Reading']) {
+    if (mode !== 'Live Preview')
+      await page.getByRole('button', { name: mode, exact: true }).click();
+    const before = await caret();
+    await jump('Go to bottom').click();
+    await expect(page.locator('.cm-line').filter({ hasText: /^Final line$/ })).toBeInViewport();
+    expect(await caret()).toBe(mode === 'Reading' ? before : source.length);
+    await expect(page.locator('.md-cell-editor')).toHaveCount(0);
+    await jump('Go to top').click();
+    await expect(page.locator('.cm-line').filter({ hasText: /^Beginning$/ })).toBeInViewport();
+    expect(await caret()).toBe(0);
+    expect(await text(page)).toBe(source);
   }
 });
 

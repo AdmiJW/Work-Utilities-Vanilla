@@ -11,6 +11,7 @@ export class WorkspaceBackups {
   async export() {
     const state = this.state;
     if (state.busy) throw new Error('Wait for the current workspace operation to finish.');
+    state.captureScroll();
     state.busy = true;
     state.cancelNavigation();
     state.notify();

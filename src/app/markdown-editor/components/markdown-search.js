@@ -13,10 +13,12 @@ import {
   replaceAll,
 } from '@codemirror/search';
 import { element, button } from '../../shared/dom.js';
+import { createMarkdownSearchHighlights } from './markdown-search-highlights.js';
 
 export function createMarkdownSearch(owner, host, changed = () => {}) {
   const overlay = element('div', { className: 'md-find-overlay' });
   host.append(overlay);
+  const highlights = createMarkdownSearchHighlights(owner);
   let panel = null,
     expanded = false,
     alive = true;
@@ -267,19 +269,30 @@ export function createMarkdownSearch(owner, host, changed = () => {}) {
       search({
         top: true,
         createPanel,
-        scrollToMatch: (range) => EditorView.scrollIntoView(range, { y: 'center' }),
+        scrollToMatch: (range, view) => {
+          highlights.navigate(range, view);
+          return EditorView.scrollIntoView(range, { y: 'center' });
+        },
       }),
       keymap.of(bindings),
-      EditorView.updateListener.of((update) => changed(searchPanelOpen(update.state))),
+      EditorView.updateListener.of((update) => {
+        const open = searchPanelOpen(update.state);
+        changed(open);
+        if (open || searchPanelOpen(update.startState)) highlights.refresh(update.view);
+      }),
     ],
     open,
     close,
     toggle() {
       return searchPanelOpen(owner.outer.state) ? close() : open({ seed: false });
     },
+    refresh() {
+      if (owner.outer && searchPanelOpen(owner.outer.state)) highlights.refresh(owner.outer);
+    },
     dispose() {
       alive = false;
       closeSearchPanel(owner.outer);
+      highlights.dispose();
       overlay.remove();
     },
   };

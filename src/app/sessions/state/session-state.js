@@ -6,6 +6,11 @@ import { SessionImages } from './session-images.js';
 import { normalizeBaseName, sessionFileName } from '../functions/session-filename.js';
 import { SessionLibrary } from './session-library.js';
 import { emptyToolCounters } from '../../shared/tool-details.js';
+import {
+  readBrowserScroll,
+  removeBrowserScroll,
+  writeBrowserScroll,
+} from '../adapters/browser-scroll.js';
 
 export class SessionState extends EventTarget {
   constructor(repository) {
@@ -40,6 +45,9 @@ export class SessionState extends EventTarget {
   notify() {
     this.dispatchEvent(new Event('change'));
   }
+  captureScroll() {
+    if (!this.busy) this.dispatchEvent(new Event('capturescroll'));
+  }
   get activeSession() {
     return this.summaries.find((item) => item.id === this.activeId);
   }
@@ -56,6 +64,10 @@ export class SessionState extends EventTarget {
   }
   document(id) {
     return this.documents.get(id);
+  }
+  async readDocument(id) {
+    const document = await this.repository.read(id);
+    return document && this.repository.mode === 'browser' ? readBrowserScroll(document) : document;
   }
   workspace({
     order = this.order,
@@ -127,6 +139,7 @@ export class SessionState extends EventTarget {
 
   adoptWorkspace(backup) {
     this.cancelNavigation();
+    if (this.repository.mode === 'browser') removeBrowserScroll();
     this.documents = new Map(structuredClone(backup.documents).map((doc) => [doc.id, doc]));
     this.summaries = structuredClone(backup.summaries);
     this.order = [...backup.workspace.order];
@@ -143,6 +156,7 @@ export class SessionState extends EventTarget {
   }
 
   create(toolId, name, source = '', initial = {}) {
+    this.captureScroll();
     return createSession(this, toolId, name, source, initial);
   }
 
@@ -154,12 +168,13 @@ export class SessionState extends EventTarget {
       return true;
     }
     if (this.openingId === id || !this.summaries.some((item) => item.id === id)) return false;
+    this.captureScroll();
     const request = ++this.navigation;
     this.openingId = id;
     this.openingError = '';
     this.notify();
     try {
-      const document = this.document(id) ?? (await this.repository.read(id));
+      const document = this.document(id) ?? (await this.readDocument(id));
       if (request !== this.navigation) return false;
       if (!document)
         throw new Error(
@@ -207,11 +222,11 @@ export class SessionState extends EventTarget {
     }
   }
 
-  updateSource(id, source) {
+  updateSource(id, source, viewOptions) {
     if (this.busy) return;
     const document = this.document(id);
     if (!document || document.source === source) return;
-    const options = { ...document.options, analyzed: false };
+    const options = { ...document.options, ...viewOptions, analyzed: false };
     delete options.rowHighlights;
     this.documents.set(id, {
       ...document,
@@ -273,6 +288,13 @@ export class SessionState extends EventTarget {
       return;
     this.documents.set(id, { ...document, options: { ...document.options, ...options } });
     this.touch(id, false);
+  }
+
+  updateScroll(id, scrollPositions) {
+    if (this.busy || !this.document(id)) return;
+    this.updateOptions(id, { scrollPositions });
+    if (this.repository.mode === 'browser' && this.repository.persistent && !this.temporary.has(id))
+      writeBrowserScroll(this.document(id));
   }
 
   rename(id, name) {
@@ -345,6 +367,7 @@ export class SessionState extends EventTarget {
 
   saveActive(extraSessionId) {
     if (this.busy || this.openingId) return Promise.resolve({ status: 'busy', ids: [] });
+    this.captureScroll();
     if (this.persistence?.mode === 'file')
       return this.persistence.flush().then((success) => ({
         status: success ? 'saved' : 'error',

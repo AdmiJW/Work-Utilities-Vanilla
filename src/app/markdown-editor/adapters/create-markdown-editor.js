@@ -198,6 +198,8 @@ export function createMarkdownEditor(host, source, options, callbacks) {
     },
   };
   const find = createMarkdownSearch(owner, host, callbacks.searchChanged);
+  owner.refreshFind = () => find.refresh();
+  const outline = createMarkdownOutline(owner, host, options, callbacks.viewChanged);
   const config = () => [
     EditorState.readOnly.of(owner.mode === 'reading'),
     EditorView.editable.of(owner.mode !== 'reading'),
@@ -310,10 +312,13 @@ export function createMarkdownEditor(host, source, options, callbacks) {
             update.docChanged ||
             update.transactions.some((tr) => tr.effects.some((e) => e.is(endingEffect)))
           ) {
+            const collapsedHeadings = update.docChanged
+              ? outline.mapChanges(update.changes)
+              : undefined;
             owner.source = update.state.doc.toString().replaceAll('\n', update.state.field(ending));
-            callbacks.changed(owner.source);
+            callbacks.changed(owner.source, collapsedHeadings ? { collapsedHeadings } : undefined);
           }
-          if (update.docChanged) outline?.update();
+          if (update.docChanged) outline.update();
           if (update.selectionSet)
             callbacks.viewChanged({
               selection: {
@@ -325,9 +330,7 @@ export function createMarkdownEditor(host, source, options, callbacks) {
       ],
     }),
   });
-  const outline = createMarkdownOutline(owner, host, () => callbacks.viewChanged({ toc: false }));
   outline.setEnabled(!!options.toc);
-  owner.outer.scrollDOM.scrollTop = options.scrollTop ?? 0;
   function indent(view, outdent) {
     if (view.state.readOnly || view.composing || view.compositionStarted) return false;
     const result = listIndentation(view.state, outdent);
@@ -339,9 +342,9 @@ export function createMarkdownEditor(host, source, options, callbacks) {
   }
   const scroll = () => {
     outline.update();
-    callbacks.viewChanged({ scrollTop: owner.outer.scrollDOM.scrollTop });
+    find.refresh();
   };
-  owner.outer.scrollDOM.addEventListener('scroll', scroll);
+  owner.outer.scrollDOM.addEventListener('scroll', scroll, { passive: true });
 
   function wrapCode(view) {
     if (view.composing || view.compositionStarted) return false;
@@ -519,6 +522,22 @@ export function createMarkdownEditor(host, source, options, callbacks) {
     },
     find() {
       find.toggle();
+    },
+    refreshSearch: owner.refreshFind,
+    jumpToEdge(end) {
+      const view = owner.outer;
+      if (view.composing || owner.activeTable?.active?.view.composing) return;
+      owner.activeTable?.leave(false);
+      const position = end ? view.state.doc.length : 0;
+      view.dispatch({
+        ...(owner.mode === 'reading' ? {} : { selection: { anchor: position } }),
+        effects: EditorView.scrollIntoView(position, {
+          y: end ? 'end' : 'start',
+          yMargin: end ? 52 : 24,
+        }),
+      });
+      outline.followScroll();
+      if (owner.mode !== 'reading') view.focus();
     },
     focus() {
       owner.outer.focus();

@@ -15,6 +15,7 @@ export class WorkspaceStorageSwitches {
     const p = this.persistence,
       state = p.state;
     if (state.busy) return false;
+    state.captureScroll();
     state.busy = true;
     state.cancelNavigation();
     state.notify();

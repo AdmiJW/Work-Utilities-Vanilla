@@ -17,13 +17,14 @@ import { resultRowColors } from '../../shared/result-row-colors.js';
 
 const noHighlights = Object.freeze({});
 
-export function createResultSheets(state, id, callbacks) {
+export function createResultSheets(state, id, scroll, callbacks) {
   const doc = () => state.document(id);
   let selectedSheet = String(doc().options.selectedSheet ?? '');
   let result = null;
   let revision = -1;
   let renderedSheet = null;
   let grid = null;
+  let resultScroll;
   let searchView = null;
   let tabsSignature = '';
   let endRename;
@@ -264,6 +265,8 @@ export function createResultSheets(state, id, callbacks) {
     if (renderedSheet === key) return;
     renderedSheet = key;
     void animateEnter(main, { kind: 'view' });
+    resultScroll?.dispose();
+    resultScroll = undefined;
     grid?.dispose();
     searchView?.dispose();
     searchView = null;
@@ -285,11 +288,17 @@ export function createResultSheets(state, id, callbacks) {
       return;
     }
     if (selected.id === 'statements') {
-      clear(main, renderStatementTable(result.statements.filter((item) => item.kind !== 'SELECT')));
+      const table = renderStatementTable(
+        result.statements.filter((item) => item.kind !== 'SELECT'),
+      );
+      clear(main, table);
+      resultScroll = scroll.register('statements', table);
       return;
     }
     if (selected.id === 'diagnostics') {
-      clear(main, renderDiagnostics(result.diagnostics));
+      const table = renderDiagnostics(result.diagnostics);
+      clear(main, table);
+      resultScroll = scroll.register('diagnostics', table);
       return;
     }
     const header = element(
@@ -330,7 +339,7 @@ export function createResultSheets(state, id, callbacks) {
       element('div', { className: 'result-controls' }, searchView.element, actions),
       host,
     );
-    if (statement.columns.length)
+    if (statement.columns.length) {
       grid = createResultGrid(
         host,
         statement,
@@ -345,7 +354,12 @@ export function createResultSheets(state, id, callbacks) {
         (count) => searchView?.count(count),
         colors(),
       );
-    else
+      // Both axes of the client-side result grid use this scroll viewport.
+      resultScroll = scroll.register(
+        `result:${searchKey}`,
+        host.querySelector('.ag-grid-viewport'),
+      );
+    } else
       host.append(
         element(
           'p',
@@ -367,6 +381,7 @@ export function createResultSheets(state, id, callbacks) {
     dispose() {
       endRename?.();
       cancelMotion(main);
+      resultScroll?.dispose();
       grid?.dispose();
       searchView?.dispose();
     },

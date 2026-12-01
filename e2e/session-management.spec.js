@@ -1,6 +1,48 @@
 import { openApp, startSession } from './helpers/application.js';
 import { expect, test } from '@playwright/test';
 import { enterSql, renameTab, readSql } from './helpers/workspace.js';
+
+test('tab Delete confirms saved sessions and discards untouched tabs', async ({ page }) => {
+  await openApp(page);
+  await startSession(page, 'SQL Formatter');
+  await renameTab(page, 'SQL Formatter 01', 'Keep until confirmed');
+  await startSession(page, 'JSON Formatter');
+  await renameTab(page, 'JSON Formatter 01', 'Active session');
+  const saved = page.getByRole('tab', { name: 'Keep until confirmed', exact: true });
+  const active = page.getByRole('tab', { name: 'Active session', exact: true });
+  const remove = page.getByRole('menuitem', { name: 'Delete', exact: true });
+  const confirm = page.getByRole('dialog', { name: 'Delete saved session?', exact: true });
+  await saved.click({ button: 'right' });
+  await remove.click();
+  await expect(confirm).toContainText('Keep until confirmed');
+  await confirm.getByRole('button', { name: 'Cancel', exact: true }).click();
+  await expect(confirm).toBeHidden();
+  await expect(saved).toBeVisible();
+  await expect(active).toHaveAttribute('aria-selected', 'true');
+  await saved.press('Shift+F10');
+  await remove.click();
+  await confirm.getByRole('button', { name: 'Delete session', exact: true }).click();
+  await expect(saved).toHaveCount(0);
+  await expect(active).toBeFocused();
+  await page.getByRole('button', { name: 'Open session library', exact: true }).click();
+  const library = page.getByRole('dialog', { name: 'Session library', exact: true });
+  await expect(library.getByText('Keep until confirmed', { exact: true })).toHaveCount(0);
+  await library.getByRole('button', { name: 'Close session library', exact: true }).click();
+
+  await page.setViewportSize({ width: 820, height: 680 });
+  await startSession(page, 'Diff Checker');
+  const tabActions = page.getByRole('button', { name: 'Tab actions', exact: true });
+  await tabActions.click();
+  await remove.click();
+  await expect(page.getByRole('tab', { name: 'Diff Checker 01', exact: true })).toHaveCount(0);
+  await expect(confirm).toHaveCount(0);
+  await tabActions.click();
+  await remove.click();
+  await confirm.getByRole('button', { name: 'Delete session', exact: true }).click();
+  await expect(active).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Workspace actions' })).toBeFocused();
+});
+
 test('horizontal tab dragging persists order and context menus archive the correct sessions', async ({
   page,
 }, info) => {

@@ -115,9 +115,6 @@ export function createSqlEditor(host, source, options, changed, viewChanged) {
   });
   const text = () => editor.state.doc.toString().replaceAll('\n', editor.state.field(lineEnding));
   host.classList.toggle('has-selection', !editor.state.selection.main.empty);
-  editor.scrollDOM.scrollTop = options.scrollTop ?? 0;
-  const scroll = () => viewChanged({ scrollTop: editor.scrollDOM.scrollTop });
-  editor.scrollDOM.addEventListener('scroll', scroll);
   return {
     editor,
     text,
@@ -152,7 +149,6 @@ export function createSqlEditor(host, source, options, changed, viewChanged) {
       editor.requestMeasure();
     },
     dispose() {
-      editor.scrollDOM.removeEventListener('scroll', scroll);
       editor.destroy();
     },
   };

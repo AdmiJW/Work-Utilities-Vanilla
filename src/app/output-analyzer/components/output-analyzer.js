@@ -11,7 +11,7 @@ import { createSourceInput } from './source-input.js';
 import { createResultSheets } from './result-sheets.js';
 import { toolToolbar } from '../../shared/ui.js';
 
-export function createOutputAnalyzer(state, id) {
+export function createOutputAnalyzer(state, id, scroll) {
   let result = null;
   let resultRevision = -1;
   let running = false;
@@ -42,7 +42,7 @@ export function createOutputAnalyzer(state, id) {
     noticeContent.textContent = message(error);
     notice.hidden = false;
   };
-  const sourceView = createSourceInput(state, id, showError, () => {
+  const sourceView = createSourceInput(state, id, scroll, showError, () => {
     notice.hidden = true;
   });
   const progressBar = element('div');
@@ -58,7 +58,7 @@ export function createOutputAnalyzer(state, id) {
     },
     progressBar,
   );
-  const sheetsView = createResultSheets(state, id, {
+  const sheetsView = createResultSheets(state, id, scroll, {
     selected: selectCell,
     inspect: openInspector,
     changed: () => {
